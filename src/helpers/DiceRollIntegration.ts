@@ -5,6 +5,7 @@ import LOGGER from './Logger';
 import { SettingsConstants } from '../interfaces/MetadataKeys';
 
 export type BonesViewerMode = 'ALL' | 'GM' | 'SELF';
+export type RollVisibility = 'ALL' | 'GM' | 'SELF';
 
 // Dice+ Integration Types
 // Central dice roll router
@@ -16,6 +17,7 @@ export interface CentralDiceRollParams {
     senderColor: string;
     rollTarget?: DicePlusRollTarget; // For Dice+
     showResults?: boolean; // For Dice+
+    rollVisibility?: RollVisibility;
 }
 
 /**
@@ -31,14 +33,17 @@ export async function sendCentralDiceRoll(
     const enableRumble = settings[SettingsConstants.ENABLE_RUMBLE] as boolean || false;
     const enableDicePlus = settings[SettingsConstants.ENABLE_DICE_PLUS] as boolean || false;
     const enableTextBasedRolls = settings[SettingsConstants.ENABLE_TEXT_BASED_ROLLS] as boolean || false;
+    const visibility = params.rollVisibility === 'SELF' ? 'SELF' : 'ALL';
+    const playerId = await OBR.player.getId();
 
     if (enableTextBasedRolls) {
         await requestTextBasedRoll({
             notation: params.notation,
             actionName: params.actionName,
             senderName: params.senderName,
-            senderId: params.senderId,
+            senderId: playerId,
             senderColor: params.senderColor,
+            rollVisibility: visibility,
         });
         return;
     }
@@ -48,7 +53,7 @@ export async function sendCentralDiceRoll(
         await requestDicePlusRoll({
             playerName: params.senderName,
             diceNotation: params.notation,
-            rollTarget: params.rollTarget || 'everyone',
+            rollTarget: params.rollTarget || (visibility === 'SELF' ? 'gm_only' : 'everyone'),
             showResults: true //params.showResults ?? false,
         });
         return;
@@ -59,6 +64,7 @@ export async function sendCentralDiceRoll(
             sender: params.senderName,
             action: params.actionName,
             notation: params.notation,
+            targetId: visibility === 'SELF' ? playerId : '0000',
         });
         return;
     }
@@ -68,8 +74,9 @@ export async function sendCentralDiceRoll(
             notation: params.notation,
             actionName: params.actionName,
             senderName: params.senderName,
-            senderId: params.senderId,
+            senderId: playerId,
             senderColor: params.senderColor,
+            viewers: visibility === 'SELF' ? 'SELF' : 'ALL',
         });
         return;
     }
@@ -206,6 +213,7 @@ export function initializeDicePlusResultListener(onResult: (result: DicePlusRoll
         const data = event.data as DicePlusRollResult;
         if (!data || typeof data !== 'object') return;
         if (typeof data.rollId !== 'string' || typeof data.playerName !== 'string') return;
+        if (data.rollTarget !== 'everyone') return;
         LOGGER.log('Dice Plus roll result received', data);
         onResult(data);
     });
@@ -256,6 +264,7 @@ export interface RumbleRollBroadcastPayload {
     sender: string;
     action: string;
     notation: string;
+    targetId?: string;
 }
 
 export interface RumbleRollBroadcastResult {
@@ -312,8 +321,9 @@ export const requestRumbleBroadcastRoll = async (payload: RumbleRollBroadcastPay
         sender: payload.sender,
         action: payload.action,
         notation: payload.notation,
+        targetId: payload.targetId,
     });
-
+    
     pendingLocalRumbleRequestCount += 1;
     await OBR.broadcast.sendMessage(RUMBLE_BROADCAST_LISTENER, payload, { destination: 'LOCAL' });
 };
@@ -324,6 +334,7 @@ export const requestTextBasedRoll = async (payload: {
     senderName: string;
     senderId: string;
     senderColor: string;
+    rollVisibility?: RollVisibility;
 }): Promise<void> => {
     const roll = new DiceRoll(payload.notation);
 
@@ -338,7 +349,9 @@ export const requestTextBasedRoll = async (payload: {
     };
 
     LOGGER.log('Text-based roll result generated', result);
-    await OBR.broadcast.sendMessage(TEXT_BASED_ROLL_RESULT_CHANNEL, result, { destination: 'ALL' });
+    await OBR.broadcast.sendMessage(TEXT_BASED_ROLL_RESULT_CHANNEL, result, {
+        destination: payload.rollVisibility === 'SELF' ? 'LOCAL' : 'ALL',
+    });
 };
 
 export const initializeTextBasedRollResultListener = (
@@ -400,12 +413,13 @@ export const initializeRumbleBroadcastResultListener = (
 };
 
 export const requestBonesBroadcastRoll = async (payload: BonesRollBroadcastPayload): Promise<void> => {
+        const playerId = await OBR.player.getId();
     LOGGER.log('Bones roll request sent', {
         notation: payload.notation,
         actionName: payload.actionName,
         senderName: payload.senderName,
         senderColor: payload.senderColor,
-        senderId: payload.senderId,
+        senderId: playerId,
         viewers: payload.viewers || 'ALL',
     });
 

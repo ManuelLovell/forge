@@ -259,7 +259,7 @@ export const enTranslations = {
   'settings.tooltips.rollResolutionAllUsers': 'When enabled, Roll Resolution can open for rolls from any user instead of only rolls made for the local user.',
   'settings.tooltips.rollResolutionAttribute': 'Selects the numeric or resource attribute that Roll Resolution modifies when a result is applied.',
   'settings.tooltips.enableObrNotification': 'Enables in-app Owlbear notifications for supported roll and system events.',
-  'settings.tooltips.showResultsToAll': 'When enabled, notifications are shown to all players instead of only the local user.',
+  'settings.tooltips.showResultsToAll': 'Right-click or long-press a rollable value to open the roll menu, then use the Private toggle to make a roll local-only.',
   'settings.tooltips.enableDiscordLogging': 'Sends roll or event logs to a configured Discord webhook.',
   'settings.tooltips.discordUrl': 'Discord webhook endpoint used when Discord logging is enabled.',
   'settings.tooltips.enableConsoleLog': 'Turns verbose Forge logging on or off in the browser console.',

@@ -29,6 +29,7 @@ import { toResolvedDiceNotation, validateFormula } from '../helpers/FormulaParse
 import { getConfiguredHpBidKeys } from '../helpers/hpAttributeMapping';
 import { useTranslation } from '../i18n/Translation';
 import { TrackForgeEvent } from '../helpers/forgeMetrics';
+import { InfoIcon } from 'lucide-react';
 
 // Styled Components
 const SectionTitle = styled.h2<{ theme: ForgeTheme }>`
@@ -177,7 +178,6 @@ export const SettingsPage = () => {
   const [rollResolutionAllUsers, setRollResolutionAllUsers] = useState(false);
   const [rollResolutionBid, setRollResolutionBid] = useState('');
   const [enableObrNotification, setEnableObrNotification] = useState(false);
-  const [showNotificationToAll, setShowNotificationToAll] = useState(false);
   const [enableDiscordLogging, setEnableDiscordLogging] = useState(false);
   const [discordUrl, setDiscordUrl] = useState('');
 
@@ -317,9 +317,6 @@ export const SettingsPage = () => {
     }
     if (storageContainer[SettingsConstants.ENABLE_OBR_NOTIFICATION] !== undefined) {
       setEnableObrNotification(storageContainer[SettingsConstants.ENABLE_OBR_NOTIFICATION] as boolean);
-    }
-    if (storageContainer[SettingsConstants.SHOW_NOTIFICATION_TO_ALL] !== undefined) {
-      setShowNotificationToAll(storageContainer[SettingsConstants.SHOW_NOTIFICATION_TO_ALL] as boolean);
     }
     if (storageContainer[SettingsConstants.ENABLE_DISCORD_LOGGING] !== undefined) {
       setEnableDiscordLogging(storageContainer[SettingsConstants.ENABLE_DISCORD_LOGGING] as boolean);
@@ -1239,14 +1236,7 @@ export const SettingsPage = () => {
             <ControlLabel theme={theme}>
               <SettingsTooltip theme={theme} text={tooltips.showResultsToAll}>{t('settings.showResultsToAll')}</SettingsTooltip>
             </ControlLabel>
-            <ToggleControl
-              label={t('settings.showResultsToAll')}
-              isOn={showNotificationToAll}
-              onChange={async (value) => {
-                setShowNotificationToAll(value);
-                await saveData(SettingsConstants.SHOW_NOTIFICATION_TO_ALL, value);
-              }}
-            />
+            <InfoIcon />
           </ControlRow>
 
           <ControlRow theme={theme}>

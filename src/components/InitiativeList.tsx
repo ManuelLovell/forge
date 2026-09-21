@@ -1050,6 +1050,65 @@ const OwnerPickerButton = styled.button<{ theme: ForgeTheme; $isCurrent?: boolea
   }
 `;
 
+const RollActionRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+`;
+
+const RollActionButton = styled(OwnerPickerButton)<{ theme: ForgeTheme }>`
+  flex: 0 0 50%;
+  min-width: 0;
+`;
+
+const PrivateToggleRow = styled.div<{ theme: ForgeTheme }>`
+  flex: 1 1 50%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px solid ${props => props.theme.BORDER};
+  border-radius: 6px;
+  background: ${props => rgbaFromHex(props.theme.BACKGROUND, 0.35)};
+  box-sizing: border-box;
+`;
+
+const PrivateToggleLabel = styled.span<{ theme: ForgeTheme }>`
+  color: ${props => props.theme.PRIMARY};
+  font-size: 13px;
+  font-weight: 600;
+`;
+
+const PrivateToggleSwitch = styled.button<{ theme: ForgeTheme; $isOn: boolean }>`
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid ${props => props.theme.BORDER};
+  background: ${props => props.$isOn ? rgbaFromHex(props.theme.OFFSET, 0.8) : rgbaFromHex(props.theme.BORDER, 0.3)};
+  position: relative;
+  padding: 2px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px ${props => rgbaFromHex(props.theme.OFFSET, 0.3)};
+  }
+
+  &::after {
+    content: '';
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: ${props => props.theme.PRIMARY};
+    transform: ${props => (props.$isOn ? 'translateX(14px)' : 'translateX(0)')};
+    transition: transform 0.2s ease;
+  }
+`;
+
 const OwnerPickerHint = styled.p<{ theme: ForgeTheme }>`
   color: ${props => rgbaFromHex(props.theme.PRIMARY, 0.8)};
   margin: 0 0 12px 0;
@@ -1287,6 +1346,8 @@ export const InitiativeList: React.FC = () => {
   const partyData = useSceneStore((state) => state.partyData);
   const playerData = useSceneStore((state) => state.playerData);
   const gridDpi = useSceneStore((state) => state.gridDpi);
+  const currentRollVisibility = useSceneStore((state) => state.currentRollVisibility);
+  const setCurrentRollVisibility = useSceneStore((state) => state.setCurrentRollVisibility);
   const setItems = useSceneStore((state) => state.setItems);
   const [units, setUnits] = useState<Unit[]>([]);
   const [listColumns, setListColumns] = useState<ListColumn[]>([]);
@@ -1428,12 +1489,14 @@ export const InitiativeList: React.FC = () => {
     tokenName,
     senderId,
     senderColor,
+    rollVisibility = currentRollVisibility,
   }: {
     notation: string;
     actionName: string;
     tokenName: string;
     senderId: string;
     senderColor: string;
+    rollVisibility?: 'ALL' | 'SELF';
   }) => {
     try {
       await sendCentralDiceRoll({
@@ -1442,6 +1505,7 @@ export const InitiativeList: React.FC = () => {
         senderName: tokenName,
         senderId,
         senderColor,
+        rollVisibility,
       }, storageContainer);
     } catch (error) {
       LOGGER.error('Failed to send dice roll from InitiativeList', notation, error);
@@ -2488,6 +2552,7 @@ export const InitiativeList: React.FC = () => {
       tokenName: unit.name,
       senderId: unit.createdUserId || playerData?.id || 'unknown',
       senderColor: owner?.color || playerData?.color || '#ffffff',
+      rollVisibility: currentRollVisibility,
     });
   };
 
@@ -2518,6 +2583,7 @@ export const InitiativeList: React.FC = () => {
       tokenName: unit.name,
       senderId: unit.createdUserId || playerData?.id || 'unknown',
       senderColor: owner?.color || playerData?.color || '#ffffff',
+      rollVisibility: currentRollVisibility,
     });
   };
 
@@ -2541,6 +2607,7 @@ export const InitiativeList: React.FC = () => {
       tokenName: context.tokenName,
       senderId: context.senderId,
       senderColor: context.senderColor,
+      rollVisibility: currentRollVisibility,
     });
   };
 
@@ -4525,9 +4592,37 @@ export const InitiativeList: React.FC = () => {
               return null;
             }
 
+            const privateToggle = (
+              <PrivateToggleRow theme={theme}>
+                <PrivateToggleLabel theme={theme}>Private</PrivateToggleLabel>
+                <PrivateToggleSwitch
+                  type="button"
+                  theme={theme}
+                  $isOn={currentRollVisibility === 'SELF'}
+                  aria-label="Private"
+                  aria-checked={currentRollVisibility === 'SELF'}
+                  onClick={() => {
+                    setCurrentRollVisibility(currentRollVisibility === 'ALL' ? 'SELF' : 'ALL');
+                  }}
+                />
+              </PrivateToggleRow>
+            );
+
             if (rollableContextMenu.kind === 'initiative') {
               return (
                 <>
+                  <RollActionRow>
+                    <RollActionButton
+                      theme={theme}
+                      onClick={() => {
+                        closeRollableContextMenu();
+                        handleRollInitiative(rollableContextMenu.unitId, 'normal');
+                      }}
+                    >
+                      {t('initiative.rollIconAlt')}
+                    </RollActionButton>
+                    {privateToggle}
+                  </RollActionRow>
                   <OwnerPickerButton
                     theme={theme}
                     onClick={() => {
@@ -4535,7 +4630,7 @@ export const InitiativeList: React.FC = () => {
                       handleRollInitiative(rollableContextMenu.unitId, 'advantage');
                     }}
                   >
-                      {t('initiative.rollWithAdvantage')}
+                    {t('initiative.rollWithAdvantage')}
                   </OwnerPickerButton>
                   <OwnerPickerButton
                     theme={theme}
@@ -4544,7 +4639,7 @@ export const InitiativeList: React.FC = () => {
                       handleRollInitiative(rollableContextMenu.unitId, 'disadvantage');
                     }}
                   >
-                      {t('initiative.rollWithDisadvantage')}
+                    {t('initiative.rollWithDisadvantage')}
                   </OwnerPickerButton>
                 </>
               );
@@ -4565,6 +4660,18 @@ export const InitiativeList: React.FC = () => {
 
             return (
               <>
+                <RollActionRow>
+                  <RollActionButton
+                    theme={theme}
+                    onClick={() => {
+                      closeRollableContextMenu();
+                      void handleNotationClickWithMode(selectedRollableMenuUnit, targetBid, 'normal');
+                    }}
+                  >
+                    {t('initiative.rollIconAlt')}
+                  </RollActionButton>
+                  {privateToggle}
+                </RollActionRow>
                 <OwnerPickerButton
                   theme={theme}
                   onClick={() => {
@@ -4746,6 +4853,33 @@ export const InitiativeList: React.FC = () => {
 
             return (
               <>
+                <RollActionRow>
+                  <RollActionButton
+                    theme={theme}
+                    onClick={() => {
+                      if (!listNotationContextMenu) {
+                        return;
+                      }
+                      closeListNotationContextMenu();
+                      void handleListNotationClickWithMode(listNotationContextMenu, 'normal');
+                    }}
+                  >
+                    {t('initiative.rollIconAlt')}
+                  </RollActionButton>
+                  <PrivateToggleRow theme={theme}>
+                    <PrivateToggleLabel theme={theme}>Private</PrivateToggleLabel>
+                    <PrivateToggleSwitch
+                      type="button"
+                      theme={theme}
+                      $isOn={currentRollVisibility === 'SELF'}
+                      aria-label="Private"
+                      aria-checked={currentRollVisibility === 'SELF'}
+                      onClick={() => {
+                        setCurrentRollVisibility(currentRollVisibility === 'ALL' ? 'SELF' : 'ALL');
+                      }}
+                    />
+                  </PrivateToggleRow>
+                </RollActionRow>
                 <OwnerPickerButton
                   theme={theme}
                   onClick={() => {

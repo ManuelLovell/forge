@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import OBR, { type Player } from '@owlbear-rodeo/sdk';
 import { useSceneStore } from '../helpers/BSCache';
 import LOGGER from './Logger';
-import { initializeChatLogListener, useChatLogStore } from './ChatLogStore';
+import { initializeChatLogListener } from './ChatLogStore';
 import { DATA_STORED_IN_ROOM, OwlbearIds } from './Constants';
 import { SettingsConstants } from '../interfaces/MetadataKeys';
 import { consumePendingLocalRumbleRequest, extractRollTotal, extractRumbleRollTotal, initializeBonesBroadcastResultListener, initializeRumbleBroadcastResultListener, initializeDicePlusResultListener, initializeTextBasedRollResultListener } from './DiceRollIntegration';
@@ -47,32 +47,22 @@ export function CacheSync({ children }: { children: React.ReactNode }) {
                 void sendDiscordWebhookMessage(message);
             }
 
-            const { sceneMetadata, roomMetadata } = useSceneStore.getState();
+            const { sceneMetadata, roomMetadata, currentRollVisibility } = useSceneStore.getState();
             const storageContainer = DATA_STORED_IN_ROOM ? roomMetadata : sceneMetadata;
             const enableObrNotification = storageContainer[SettingsConstants.ENABLE_OBR_NOTIFICATION] as boolean | undefined;
-            const showNotificationToAll = storageContainer[SettingsConstants.SHOW_NOTIFICATION_TO_ALL] as boolean | undefined;
-
-            if (showNotificationToAll === true) {
-                // Only the originating client broadcasts — all other clients receive
-                // the message via their CHATLOG and ROLL_NOTIFICATION_CHANNEL listeners.
-                if (options?.isOriginClient !== true) {
-                    return;
-                }
-
-                void OBR.broadcast.sendMessage(CHATLOG_CHANNEL, { message }, { destination: 'ALL' });
-
-                if (enableObrNotification === true) {
-                    void OBR.broadcast.sendMessage(ROLL_NOTIFICATION_CHANNEL, { message }, { destination: 'ALL' });
-                }
-
+            const broadcastDestination = currentRollVisibility === 'SELF' ? 'LOCAL' : 'ALL';
+            
+            if (options?.isOriginClient !== true) {
                 return;
             }
 
-            useChatLogStore.getState().addMessage(message);
+            void OBR.broadcast.sendMessage(CHATLOG_CHANNEL, { message }, { destination: broadcastDestination });
 
             if (enableObrNotification === true) {
-                void OBR.notification.show(message, 'SUCCESS');
+                void OBR.broadcast.sendMessage(ROLL_NOTIFICATION_CHANNEL, { message }, { destination: broadcastDestination });
             }
+
+            return;
         };
 
         const formatRollMessage = ({
@@ -153,7 +143,7 @@ export function CacheSync({ children }: { children: React.ReactNode }) {
             if (!message) {
                 return;
             }
-
+            
             void OBR.notification.show(message, 'SUCCESS');
         });
 

@@ -59,6 +59,9 @@ interface BSCache
     partyData: Player[];
     setPartyData: (party: Player[]) => void;
 
+    currentRollVisibility: 'ALL' | 'SELF';
+    setCurrentRollVisibility: (visibility: 'ALL' | 'SELF') => void;
+
     systemData: RuntimeSystemData | null;
     setSystemData: (data: RuntimeSystemData | null) => void;
 }
@@ -90,6 +93,9 @@ export const useSceneStore = create<BSCache>((set) => ({
 
     partyData: [],
     setPartyData: (party) => set({ partyData: party }),
+
+    currentRollVisibility: 'ALL',
+    setCurrentRollVisibility: (visibility) => set({ currentRollVisibility: visibility }),
 
     systemData: null,
     setSystemData: (data) => set({ systemData: data }),

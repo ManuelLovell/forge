@@ -50,6 +50,7 @@ import {
 } from 'lucide-react';
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { DATA_STORED_IN_ROOM, OwlbearIds } from '../helpers/Constants';
+import { useSceneStore } from '../helpers/BSCache';
 import { sendCentralDiceRoll } from '../helpers/DiceRollIntegration';
 import { toResolvedDiceNotation } from '../helpers/FormulaParser';
 import { buildCompleteValueMaps } from '../helpers/DerivedValueResolution';
@@ -104,6 +105,8 @@ type InlineNotationToken = {
   raw: string;
   notation: string;
 };
+
+type RollVisibility = 'ALL' | 'SELF';
 
 type FieldContextMenuState = {
   draftKey: string;
@@ -752,6 +755,70 @@ const RollableMenuButton = styled.button<{ $theme: CardLayoutTheme }>`
   }
 `;
 
+const RollActionRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+`;
+
+const RollActionButton = styled(RollableMenuButton)<{ $theme: CardLayoutTheme }>`
+  flex: 0 0 50%;
+  min-width: 0;
+`;
+
+const PrivateToggleWrap = styled.div<{ $theme: CardLayoutTheme }>`
+  flex: 1 1 50%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid ${props => rgbaFromHex(props.$theme.border, 0.9)};
+  background: ${props => rgbaFromHex(props.$theme.background, 0.82)};
+`;
+
+const PrivateToggleLabel = styled.span<{ $theme: CardLayoutTheme }>`
+  color: ${props => rgbaFromHex(props.$theme.primary, 0.9)};
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+`;
+
+const PrivateToggleSwitch = styled.button<{ $isOn: boolean; $theme: CardLayoutTheme }>`
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid ${props => rgbaFromHex(props.$theme.border, 0.9)};
+  background: ${props => props.$isOn
+    ? rgbaFromHex(props.$theme.offset, 0.8)
+    : rgbaFromHex(props.$theme.border, 0.3)};
+  padding: 2px;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px ${props => rgbaFromHex(props.$theme.offset, 0.3)};
+  }
+
+  &::after {
+    content: '';
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: ${props => rgbaFromHex(props.$theme.primary, 0.95)};
+    transform: ${props => (props.$isOn ? 'translateX(14px)' : 'translateX(0)')};
+    transition: transform 0.2s ease;
+  }
+`;
+
 const ActionNameRow = styled.div`
   display: flex;
   width: 100%;
@@ -1088,6 +1155,8 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
   const [rollableEditMode, setRollableEditMode] = useState<Record<string, boolean>>({});
   const [fieldContextMenu, setFieldContextMenu] = useState<FieldContextMenuState | null>(null);
   const [inlineNotationContextMenu, setInlineNotationContextMenu] = useState<InlineNotationContextMenuState | null>(null);
+  const setCurrentRollVisibility = useSceneStore((s) => s.setCurrentRollVisibility);
+  const [contextMenuRollVisibility, setContextMenuRollVisibility] = useState<RollVisibility>(() => useSceneStore.getState().currentRollVisibility ?? 'ALL');
   const [enableDicePlus, setEnableDicePlus] = useState(false);
   const longPressTimersRef = useRef<Record<string, number>>({});
   const suppressNextClickRef = useRef<Record<string, boolean>>({});
@@ -1115,6 +1184,10 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
   useEffect(() => {
     setUnitNameDraft(unitName);
   }, [unitName]);
+
+  useEffect(() => {
+    setCurrentRollVisibility(contextMenuRollVisibility);
+  }, [contextMenuRollVisibility, setCurrentRollVisibility]);
 
   useEffect(() => {
     let mounted = true;
@@ -1234,7 +1307,7 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
     return conversion.notation;
   };
 
-  const sendNotationRoll = async (notation: string, actionName: string) => {
+  const sendNotationRoll = async (notation: string, actionName: string, rollVisibility: RollVisibility = contextMenuRollVisibility) => {
     try {
       const metadata = DATA_STORED_IN_ROOM
         ? await OBR.room.getMetadata()
@@ -1249,6 +1322,7 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
         senderName: unitName,
         senderId: unitItem.createdUserId || fallbackSenderId || unitItem.id,
         senderColor: owner?.color || fallbackSenderColor || '#ffffff',
+        rollVisibility,
       }, metadata);
     } catch (error) {
       LOGGER.error('Failed to send dice roll from CardLayoutRenderer', notation, error);
@@ -1277,7 +1351,7 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
       return;
     }
 
-    await sendNotationRoll(notation, getAttributeName(attribute) || getAttributeBid(attribute) || 'Roll');
+    await sendNotationRoll(notation, getAttributeName(attribute) || getAttributeBid(attribute) || 'Roll', contextMenuRollVisibility);
   };
 
   const getMetadataRawValue = (bid: string): unknown => {
@@ -1447,7 +1521,7 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
     }
 
     const modeSuffix = mode === 'normal' ? '' : mode === 'advantage' ? ' (Advantage)' : ' (Disadvantage)';
-    await sendNotationRoll(notation, `${inlineNotationContextMenu.actionName}${modeSuffix}`);
+    await sendNotationRoll(notation, `${inlineNotationContextMenu.actionName}${modeSuffix}`, contextMenuRollVisibility);
   };
 
   const enableRollableEditMode = (draftKey: string, input?: HTMLInputElement | null) => {
@@ -2764,6 +2838,34 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
 
                 return (
                   <>
+                    <RollActionRow>
+                      <RollActionButton
+                        type="button"
+                        $theme={systemTheme}
+                        onClick={() => {
+                          closeFieldContextMenu();
+                          void sendNotationRoll(
+                            baseNotation,
+                            `${getAttributeName(fieldContextMenu.attribute) || getAttributeBid(fieldContextMenu.attribute) || 'Roll'}`,
+                            contextMenuRollVisibility
+                          );
+                        }}
+                      >
+                        Roll
+                      </RollActionButton>
+                      <PrivateToggleWrap $theme={systemTheme}>
+                        <PrivateToggleLabel $theme={systemTheme}>Private</PrivateToggleLabel>
+                        <PrivateToggleSwitch
+                          type="button"
+                          $theme={systemTheme}
+                          $isOn={contextMenuRollVisibility === 'SELF'}
+                          role="switch"
+                          aria-label="Private"
+                          aria-checked={contextMenuRollVisibility === 'SELF'}
+                          onClick={() => setContextMenuRollVisibility((prev) => prev === 'ALL' ? 'SELF' : 'ALL')}
+                        />
+                      </PrivateToggleWrap>
+                    </RollActionRow>
                     <RollableMenuButton
                       type="button"
                       $theme={systemTheme}
@@ -2771,7 +2873,8 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
                         closeFieldContextMenu();
                         void sendNotationRoll(
                           advantageNotation,
-                          `${getAttributeName(fieldContextMenu.attribute) || getAttributeBid(fieldContextMenu.attribute) || 'Roll'} (Advantage)`
+                          `${getAttributeName(fieldContextMenu.attribute) || getAttributeBid(fieldContextMenu.attribute) || 'Roll'} (Advantage)`,
+                          contextMenuRollVisibility
                         );
                       }}
                     >
@@ -2784,7 +2887,8 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
                         closeFieldContextMenu();
                         void sendNotationRoll(
                           disadvantageNotation,
-                          `${getAttributeName(fieldContextMenu.attribute) || getAttributeBid(fieldContextMenu.attribute) || 'Roll'} (Disadvantage)`
+                          `${getAttributeName(fieldContextMenu.attribute) || getAttributeBid(fieldContextMenu.attribute) || 'Roll'} (Disadvantage)`,
+                          contextMenuRollVisibility
                         );
                       }}
                     >
@@ -2817,6 +2921,30 @@ export const CardLayoutRenderer: React.FC<RendererProps> = ({
 
                 return (
                   <>
+                    <RollActionRow>
+                      <RollActionButton
+                        type="button"
+                        $theme={systemTheme}
+                        onClick={() => {
+                          closeInlineNotationContextMenu();
+                          void handleInlineNotationClickWithMode('normal');
+                        }}
+                      >
+                        Roll
+                      </RollActionButton>
+                      <PrivateToggleWrap $theme={systemTheme}>
+                        <PrivateToggleLabel $theme={systemTheme}>Private</PrivateToggleLabel>
+                        <PrivateToggleSwitch
+                          type="button"
+                          $theme={systemTheme}
+                          $isOn={contextMenuRollVisibility === 'SELF'}
+                          role="switch"
+                          aria-label="Private"
+                          aria-checked={contextMenuRollVisibility === 'SELF'}
+                          onClick={() => setContextMenuRollVisibility((prev) => prev === 'ALL' ? 'SELF' : 'ALL')}
+                        />
+                      </PrivateToggleWrap>
+                    </RollActionRow>
                     <RollableMenuButton
                       type="button"
                       $theme={systemTheme}

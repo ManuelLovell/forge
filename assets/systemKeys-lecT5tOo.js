@@ -1,4 +1,4 @@
-import{r as e}from"./Constants-BX77kWGP.js";const t=`buff_effect_one`,n=`debuff_effect_one`,r=[{value:`buff_effect_one`,label:`Buff Effect One`},{value:`buff_effect_two`,label:`Buff Effect Two`}],i=[{value:`debuff_effect_one`,label:`Debuff Effect One`},{value:`debuff_effect_two`,label:`Debuff Effect Two`}],a=e=>r.some(t=>t.value===e),o=e=>i.some(t=>t.value===e),s=e=>{switch(e){case`buff_effect_two`:return`
+import{r as e}from"./Constants-B3c5qnLQ.js";const t=`buff_effect_one`,n=`debuff_effect_one`,r=[{value:`buff_effect_one`,label:`Buff Effect One`},{value:`buff_effect_two`,label:`Buff Effect Two`}],i=[{value:`debuff_effect_one`,label:`Debuff Effect One`},{value:`debuff_effect_two`,label:`Debuff Effect Two`}],a=e=>r.some(t=>t.value===e),o=e=>i.some(t=>t.value===e),s=e=>{switch(e){case`buff_effect_two`:return`
 uniform float2 size;
 uniform float time;
 

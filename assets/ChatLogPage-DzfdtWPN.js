@@ -1,4 +1,4 @@
-import"./tslib.es6-B50zIwoW.js";import{m as e,p as t,t as n}from"./styled-components.browser.esm-DHy5LH3R.js";import"./react-DHoaZGBx.js";import"./Constants-B3c5qnLQ.js";import{t as r}from"./Translation-DR9ziE88.js";import{d as i,l as a,u as o}from"./main-XI9ROD5v.js";import{a as s}from"./SharedStyledComponents-BuZfIewc.js";var c=e(),l=t(),u=n.div`
+import"./tslib.es6-B50zIwoW.js";import{m as e,p as t,t as n}from"./styled-components.browser.esm-DHy5LH3R.js";import"./react-DHoaZGBx.js";import"./Constants-B3c5qnLQ.js";import{t as r}from"./Translation-DR9ziE88.js";import{d as i,l as a,u as o}from"./main-BTXAETHN.js";import{a as s}from"./SharedStyledComponents-BuZfIewc.js";var c=e(),l=t(),u=n.div`
   ${{display:`flex`,height:`100%`,flexDirection:`column`,padding:`1rem`}}
 `,d=n.div`
   ${{flex:`1 1 0%`,overflowY:`auto`,borderRadius:`0.5rem`,borderWidth:`2px`,"--tw-border-opacity":`1`,borderColor:`rgb(255 255 255 / var(--tw-border-opacity, 1))`,padding:`0.5rem`}}

@@ -66,7 +66,7 @@ export const DeathEffectManager = () => {
       const desiredByOverlayId = new Map<string, {ownerId: string, visible: boolean}>();
       trackedUnits.forEach((unit) => {
         const currentHp = getCurrentHp(unit, currentHpBid, attributes);
-        if (currentHp === 0) {
+        if (currentHp &&currentHp <= 0) {
           desiredByOverlayId.set(getDeathEffectId(unit.id), {ownerId: unit.id, visible: unit.visible});
         }
       });
